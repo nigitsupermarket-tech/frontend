@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useProduct } from "@/hooks/useProducts";
 import { useCart } from "@/hooks/useCart";
+import { openProductRequest } from "@/store/productRequestStore";
 import { useSettings } from "@/hooks/useSettings";
 import { usePriceVisibility } from "@/hooks/usePriceVisibility";
 import { PriceLock } from "@/components/customer/price-lock";
@@ -770,6 +771,26 @@ export default function ProductDetailPage() {
                             <ShoppingCart className="w-5 h-5" /> Add{" "}
                             {variationPacks}× {selectedVariation.label} to Cart
                           </button>
+                          {variationMaxPacks < 1 && (
+                            <button
+                              onClick={() =>
+                                openProductRequest({
+                                  productId: product.id,
+                                  productName: product.name,
+                                  image: product.images?.[0],
+                                  sku: selectedVariation.sku || product.sku,
+                                  variationId: selectedVariation.id,
+                                  variationLabel: selectedVariation.label,
+                                  kind: "OUT_OF_STOCK",
+                                  available: 0,
+                                  wanted: variationPacks,
+                                })
+                              }
+                              className="flex-1 py-3.5 border border-brand-600 text-brand-700 font-semibold rounded-xl hover:bg-brand-50 transition-colors"
+                            >
+                              Request this option
+                            </button>
+                          )}
                           <button
                             onClick={() => setFavorited((w) => !w)}
                             className={`p-3.5 border rounded-xl transition-colors ${favorited ? "border-red-300 text-red-500 bg-red-50" : "border-gray-200 text-gray-500 hover:text-red-500 hover:border-red-200"}`}
@@ -916,6 +937,7 @@ export default function ProductDetailPage() {
                             image: product.images?.[0] || "",
                             sku: product.sku,
                             stockQuantity: product.stockQuantity,
+                            allowBackorder: product.allowBackorder,
                             isScalable: true,
                             scaleUnit: unit,
                             scaleStep: step,
@@ -976,6 +998,7 @@ export default function ProductDetailPage() {
                           image: product.images?.[0] || "",
                           sku: product.sku,
                           stockQuantity: product.stockQuantity,
+                          allowBackorder: product.allowBackorder,
                         })
                       }
                       disabled={cartLoading}
@@ -994,7 +1017,30 @@ export default function ProductDetailPage() {
                   </div>
                 )}
               </div>
-            ) : null}
+            ) : (
+              <div className="mt-6 rounded-xl border border-brand-200 bg-brand-50 p-4">
+                <p className="text-sm text-gray-700">
+                  This product is currently out of stock. Let us know you want it and we&apos;ll get in touch when it&apos;s available.
+                </p>
+                <button
+                  onClick={() =>
+                    openProductRequest({
+                      productId: product.id,
+                      productName: product.name,
+                      image: product.images?.[0],
+                      sku: product.sku,
+                      unit: product.isScalable ? product.scaleUnit : undefined,
+                      kind: "OUT_OF_STOCK",
+                      available: 0,
+                      wanted: 1,
+                    })
+                  }
+                  className="mt-3 w-full rounded-xl bg-brand-600 py-3 font-semibold text-white transition-colors hover:bg-brand-700"
+                >
+                  Request this product
+                </button>
+              </div>
+            )}
 
             <div className="mt-8 grid grid-cols-3 gap-3">
               {[

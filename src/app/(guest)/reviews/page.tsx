@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { Star, ThumbsUp } from "lucide-react";
-import { apiGet } from "@/lib/api";
+import { cachedApiGet, TTL } from "@/lib/cachedApi";
 import Link from "next/link";
 
 interface Review {
@@ -46,7 +46,7 @@ export default function ReviewsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    apiGet<any>("/reviews?limit=12&sort=recent")
+    cachedApiGet<any>("/reviews?limit=12&sort=recent", TTL.content)
       .then((res) => setReviews(res.data?.reviews || []))
       .catch(() => {})
       .finally(() => setLoading(false));

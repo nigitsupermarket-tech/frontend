@@ -8,6 +8,7 @@ import { PageLoader } from "@/components/shared/loading-spinner";
 import { Header } from "@/components/customer/header";
 import { Footer } from "@/components/customer/footer";
 import { CartDrawer } from "@/components/customer/cart/cart-drawer";
+import { ProductRequestModal } from "@/components/customer/product-request-modal";
 
 export default function AccountLayout({
   children,
@@ -80,6 +81,7 @@ export default function AccountLayout({
       <main className="flex-1">{children}</main>
       <Footer />
       <CartDrawer />
+      <ProductRequestModal />
     </div>
   );
 }

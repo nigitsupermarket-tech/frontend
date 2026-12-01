@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Heart, Trash2, ShoppingCart, ArrowRight, Package } from "lucide-react";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useCart } from "@/hooks/useCart";
+import { openProductRequest } from "@/store/productRequestStore";
 import { formatPrice, getProductImage, cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/authStore";
 import { ProductCardSkeleton } from "@/components/shared/loading-spinner";
@@ -207,17 +208,34 @@ export default function WishlistPage() {
                     Details
                   </Link>
                   <button
-                    onClick={() => !isOutOfStock && addToCart(product.id)}
-                    disabled={isOutOfStock || cartLoading}
+                    onClick={() =>
+                      isOutOfStock
+                        ? openProductRequest({
+                            productId: product.id,
+                            productName: product.name,
+                            image: product.images?.[0],
+                            sku: product.sku,
+                            kind: "OUT_OF_STOCK",
+                            available: 0,
+                            wanted: 1,
+                          })
+                        : addToCart(product.id, 1, {
+                            price: product.price,
+                            name: product.name,
+                            image: product.images?.[0] || "",
+                            sku: product.sku,
+                            stockQuantity: product.stockQuantity,
+                            allowBackorder: product.allowBackorder,
+                          })
+                    }
+                    disabled={cartLoading}
                     className={cn(
                       "flex-1 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors",
-                      isOutOfStock
-                        ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-                        : "bg-brand-600 text-white hover:bg-brand-700",
+                      "bg-brand-600 text-white hover:bg-brand-700",
                     )}
                   >
                     <ShoppingCart className="w-3.5 h-3.5" />
-                    {isOutOfStock ? "Sold Out" : "Add to Cart"}
+                    {isOutOfStock ? "Request" : "Add to Cart"}
                   </button>
                 </div>
               </div>

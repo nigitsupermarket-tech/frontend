@@ -6,6 +6,7 @@ import { apiGet, apiPut, apiPost, getApiError } from "@/lib/api";
 import { useToast } from "@/store/uiStore";
 import { PageLoader } from "@/components/shared/loading-spinner";
 import { useAuth } from "@/hooks/useAuth";
+import { invalidateSettingsCache } from "@/hooks/useSettings";
 
 export default function AdminEmailSettingsPage() {
   const [settings, setSettings] = useState<any>({});
@@ -58,6 +59,7 @@ export default function AdminEmailSettingsPage() {
     setSaving(true);
     try {
       await apiPut("/settings", settings);
+      invalidateSettingsCache(); // storefront re-reads the new values
       toast("Email settings saved", "success");
     } catch (err) {
       toast(getApiError(err), "error");

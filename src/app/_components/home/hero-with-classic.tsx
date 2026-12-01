@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { apiGet } from "@/lib/api";
+import { cachedApiGet, TTL } from "@/lib/cachedApi";
 import { CardHero, type CardHeroSlide } from "./card-hero";
 
 interface MediaItem {
@@ -45,7 +45,7 @@ export function Hero() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    apiGet<any>("/settings")
+    cachedApiGet<any>("/settings", TTL.settings)
       .then((res) => {
         const s = res.data?.settings ?? res.data ?? {};
 

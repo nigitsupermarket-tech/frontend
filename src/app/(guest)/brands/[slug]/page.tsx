@@ -8,7 +8,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
 import { Brand } from "@/types";
-import { apiGet } from "@/lib/api";
+import { cachedApiGet } from "@/lib/cachedApi";
 import { ProductCard } from "@/components/customer/product-card";
 import { ProductCardSkeleton, EmptyState } from "@/components/shared/loading-spinner";
 import { useProducts } from "@/hooks/useProducts";
@@ -19,7 +19,7 @@ export default function BrandProductsPage() {
 
   useEffect(() => {
     // Backend already accepts slug OR id in GET /brands/:id
-    apiGet<any>(`/brands/${slug}`)
+    cachedApiGet<any>(`/brands/${slug}`)
       .then((res) => setBrand(res.data.brand))
       .catch(() => {});
   }, [slug]);

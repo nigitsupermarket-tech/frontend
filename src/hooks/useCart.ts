@@ -5,6 +5,8 @@ import { useCartStore } from "@/store/cartStore";
 import { useToast } from "@/store/uiStore";
 import { getApiError } from "@/lib/api";
 import { useAuthStore } from "@/store/authStore";
+import { openProductRequest } from "@/store/productRequestStore";
+import { evaluateAddStock, isStockErrorMessage } from "@/lib/stockRequest";
 
 interface ProductMeta {
   price: number; // pricePerUnit for scalable, product.price for fixed, variation.price for a variation
@@ -12,6 +14,7 @@ interface ProductMeta {
   image?: string;
   sku?: string;
   stockQuantity?: number;
+  allowBackorder?: boolean;
   // scalable metadata — must be passed for scalable products
   isScalable?: boolean;
   scaleUnit?: string;
@@ -61,6 +64,43 @@ export function useCart() {
     quantity = 1,
     meta?: ProductMeta,
   ) => {
+    // Quantity of this exact product (non-variation lines) already in the cart.
+    const inCartQty = meta?.variationId
+      ? 0
+      : [...store.items, ...store.guestItems]
+          .filter((i: any) => i.productId === productId && !i.variationId)
+          .reduce((n: number, i: any) => n + (i.quantity || 0), 0);
+
+    const openRequest = (kind: "OUT_OF_STOCK" | "MORE_QUANTITY", available: number, wanted?: number) =>
+      openProductRequest({
+        productId,
+        productName: meta?.name || "this product",
+        image: meta?.image,
+        sku: meta?.sku,
+        variationId: meta?.variationId,
+        variationLabel: meta?.variationLabel,
+        unit: meta?.isScalable ? meta.scaleUnit : undefined,
+        kind,
+        available,
+        wanted,
+      });
+
+    // Pre-check with the stock we already know (variation lines are left to
+    // the server, whose stock rules differ). Instead of a dead-end error, offer
+    // the request flow.
+    if (meta && !meta.variationId) {
+      const check = evaluateAddStock({
+        stockQuantity: meta.stockQuantity,
+        allowBackorder: meta.allowBackorder,
+        inCartQty,
+        requestedQty: quantity,
+      });
+      if (!check.ok) {
+        openRequest(check.kind, check.available, check.wanted);
+        return false;
+      }
+    }
+
     try {
       await store.addItem(
         productId,
@@ -86,8 +126,17 @@ export function useCart() {
           : undefined,
       );
       toast("Added to cart", "success");
+      return true;
     } catch (error) {
+      const msg = getApiError(error);
+      if (isStockErrorMessage(msg)) {
+        // The server knows better than our cached stock: offer a request.
+        const out = msg.toLowerCase().includes("out of stock");
+        openRequest(out ? "OUT_OF_STOCK" : "MORE_QUANTITY", 0, inCartQty + quantity);
+        return false;
+      }
       toast(friendlyCartError(error), "error");
+      return false;
     }
   };
 

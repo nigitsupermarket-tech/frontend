@@ -41,7 +41,8 @@
 
 import { create } from "zustand";
 import { Product, Pagination } from "@/types";
-import { apiGet, getApiError } from "@/lib/api";
+import { getApiError } from "@/lib/api";
+import { cachedApiGet, invalidateCached, invalidateCachedPrefix, TTL } from "@/lib/cachedApi";
 
 interface ProductStoreState {
   // ─── Current result (what the last fetchProducts() returned) ────────────
@@ -92,10 +93,25 @@ export const useProductStore = create<ProductStoreState>((set, get) => ({
     set({ isLoading: true, error: null });
 
     try {
-      const res = await apiGet<{
+      // Persistent (localStorage) stale-while-revalidate layer: a fresh hit
+      // makes no request at all; a stale hit is shown instantly and the
+      // refreshed list is swapped in below via onUpdate.
+      const res = await cachedApiGet<{
         success: boolean;
         data: { products: Product[]; pagination: Pagination };
-      }>(`/products?${query}`);
+      }>(`/products?${query}`, TTL.catalog, (fresh) => {
+        const next = {
+          products: fresh.data.products || [],
+          pagination: fresh.data.pagination,
+        };
+        const updated = new Map(get().cache);
+        updated.set(query, next);
+        set(
+          get().lastQuery === query
+            ? { cache: updated, products: next.products, pagination: next.pagination }
+            : { cache: updated },
+        );
+      });
 
       const result = {
         products: res.data.products || [],
@@ -127,16 +143,21 @@ export const useProductStore = create<ProductStoreState>((set, get) => ({
     const updatedCache = new Map(cache);
     if (query) {
       updatedCache.delete(query);
+      invalidateCached(`/products?${query}`);
     } else {
       // Bust current query
       const { lastQuery } = get();
-      if (lastQuery) updatedCache.delete(lastQuery);
+      if (lastQuery) {
+        updatedCache.delete(lastQuery);
+        invalidateCached(`/products?${lastQuery}`);
+      }
     }
     set({ cache: updatedCache, lastQuery: null });
   },
 
   // ✅ Bust entire cache (call after bulk operations or admin changes)
   invalidateAll: () => {
+    invalidateCachedPrefix("/products");
     set({ cache: new Map(), lastQuery: null, products: [], pagination: null });
   },
 }));

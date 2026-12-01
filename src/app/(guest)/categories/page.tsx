@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Category } from "@/types";
-import { apiGet } from "@/lib/api";
+import { cachedApiGet } from "@/lib/cachedApi";
 import { Skeleton } from "@/components/shared/loading-spinner";
 import Image from "next/image";
 
@@ -12,7 +12,7 @@ export default function CategoriesPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    apiGet<any>("/categories")
+    cachedApiGet<any>("/categories")
       .then((res) =>
         setCategories(res.data.categories.filter((c: Category) => !c.parentId)),
       )

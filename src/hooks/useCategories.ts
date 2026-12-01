@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { apiGet } from "@/lib/api";
+import { cachedApiGet, TTL } from "@/lib/cachedApi";
 import { Category } from "@/types";
 
 interface CategoriesResponse {
@@ -21,7 +21,11 @@ export function useCategories() {
     const fetchCategories = async () => {
       try {
         setIsLoading(true);
-        const res = await apiGet<CategoriesResponse>("/categories");
+        const res = await cachedApiGet<CategoriesResponse>(
+          "/categories",
+          TTL.reference,
+          (fresh) => setCategories(fresh.data.categories),
+        );
         setCategories(res.data.categories);
         setError(null);
       } catch (err: any) {

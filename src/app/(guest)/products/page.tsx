@@ -13,7 +13,7 @@ import {
   Filter,
   Check,
 } from "lucide-react";
-import { apiGet } from "@/lib/api";
+import { cachedApiGet } from "@/lib/cachedApi";
 import { Category, Brand } from "@/types";
 import { ProductCard } from "@/components/customer/product-card";
 import { cn } from "@/lib/utils";
@@ -265,7 +265,7 @@ function ProductsContent() {
 
   // ── Load categories + brands once ─────────────────────────────────────────
   useEffect(() => {
-    apiGet<any>("/categories?isActive=true").then((res) => {
+    cachedApiGet<any>("/categories?isActive=true").then((res) => {
       const all: any[] = res.data.categories || [];
       const roots: CategoryWithChildren[] = [];
       const map: Record<string, CategoryWithChildren> = {};
@@ -277,7 +277,7 @@ function ProductsContent() {
       });
       setCategories(roots);
     });
-    apiGet<any>("/brands?isActive=true&limit=100")
+    cachedApiGet<any>("/brands?isActive=true&limit=100")
       .then((res) => setBrands(res.data.brands || []))
       .catch(() => {});
   }, []);

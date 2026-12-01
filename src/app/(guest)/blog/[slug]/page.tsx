@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Calendar, Eye, Tag } from "lucide-react";
 import { BlogPost } from "@/types";
-import { apiGet } from "@/lib/api";
+import { cachedApiGet, TTL } from "@/lib/cachedApi";
 import { formatDate } from "@/lib/utils";
 import { ErrorState } from "@/components/shared/loading-spinner";
 import Image from "next/image";
@@ -53,7 +53,7 @@ export default function BlogPostPage() {
 
     const decodedSlug = decodeURIComponent(slug as string);
 
-    apiGet<any>(`/blog/posts/${decodedSlug}`)
+    cachedApiGet<any>(`/blog/posts/${decodedSlug}`, TTL.content)
       .then((res) => {
         setPost(res.data.post);
         setRelated(res.data.related || []);

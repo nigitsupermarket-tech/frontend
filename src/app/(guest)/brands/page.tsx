@@ -6,7 +6,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Loader2, Search } from "lucide-react";
-import { apiGet } from "@/lib/api";
+import { cachedApiGet } from "@/lib/cachedApi";
 import { Brand } from "@/types";
 
 export default function BrandsPage() {
@@ -16,7 +16,7 @@ export default function BrandsPage() {
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    apiGet<any>("/brands?isActive=true&limit=200")
+    cachedApiGet<any>("/brands?isActive=true&limit=200")
       .then((res) => {
         const list: Brand[] = res.data.brands || [];
         setBrands(list);

@@ -4,7 +4,7 @@
 // Bell Italia-style "Promotions of the Week!!!" section
 
 import { useEffect, useState } from "react";
-import { apiGet } from "@/lib/api";
+import { cachedApiGet, TTL } from "@/lib/cachedApi";
 import { Product } from "@/types";
 import { ProductCard } from "@/components/customer/product-card";
 import { Loader2, Tag } from "lucide-react";
@@ -15,7 +15,7 @@ export function PromotionsOfTheWeek() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    apiGet<any>("/products?isOnPromotion=true&limit=6&status=ACTIVE")
+    cachedApiGet<any>("/products?isOnPromotion=true&limit=6&status=ACTIVE", TTL.catalog)
       .then((res) => setProducts(res.data.products || []))
       .catch(() => {})
       .finally(() => setLoading(false));

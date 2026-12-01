@@ -36,6 +36,7 @@ import {
   CheckCircle,
   ClipboardCheck,
   FileText,
+  PackageSearch,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
@@ -144,6 +145,14 @@ const ALL_NAV_ITEMS: NavItem[] = [
       { label: "Contact Messages", href: "/admin/inbox/contacts" },
       { label: "Subscribers", href: "/admin/inbox/subscribers" },
     ],
+  },
+
+  {
+    label: "Product Requests",
+    href: "/admin/product-requests",
+    icon: PackageSearch,
+    // Everyone who works the shop floor / sales; not the accountant.
+    roles: ["ADMIN", "STAFF", "SALES", "MANAGER"],
   },
 
   {
@@ -311,6 +320,26 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const [pendingCount, setPendingCount] = useState(0);
   const [pendingVoidCount, setPendingVoidCount] = useState(0);
   const [pendingDeleteCount, setPendingDeleteCount] = useState(0);
+  const [requestCount, setRequestCount] = useState(0);
+  const navPath = usePathname();
+
+  // Pending customer product requests. By design this has NO timer: it loads
+  // on mount, on every route change and when a page dispatches the
+  // "pending-counts:refresh" event (the requests page does after each action).
+  useEffect(() => {
+    if (!["ADMIN", "STAFF", "SALES", "MANAGER"].includes(role)) return;
+    let alive = true;
+    const load = () =>
+      apiGet<any>("/product-requests/pending-count")
+        .then((r) => alive && setRequestCount(r.data?.count || 0))
+        .catch(() => {});
+    load();
+    window.addEventListener("pending-counts:refresh", load);
+    return () => {
+      alive = false;
+      window.removeEventListener("pending-counts:refresh", load);
+    };
+  }, [role, navPath]);
 
   // Load pending stock approval count — Admin only now sees the queue at all.
   const fetchPendingCount = () => {
@@ -450,6 +479,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   visibleItems = visibleItems.map((item) => {
     if (item.label === "Stock Approvals" && pendingCount > 0) {
       return { ...item, badge: pendingCount > 99 ? "99+" : pendingCount };
+    }
+    if (item.label === "Product Requests" && requestCount > 0) {
+      return { ...item, badge: requestCount > 99 ? "99+" : requestCount };
     }
     return item;
   });

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Category } from '@/types';
-import { apiGet } from '@/lib/api';
+import { cachedApiGet } from "@/lib/cachedApi";
 import { ProductCard } from '@/components/customer/product-card';
 import { ProductCardSkeleton, EmptyState } from '@/components/shared/loading-spinner';
 import { useProducts } from '@/hooks/useProducts';
@@ -15,7 +15,7 @@ export default function CategoryProductsPage() {
   const [category, setCategory] = useState<Category | null>(null);
 
   useEffect(() => {
-    apiGet<any>(`/categories/${slug}`).then((res) => setCategory(res.data.category)).catch(() => {});
+    cachedApiGet<any>(`/categories/${slug}`).then((res) => setCategory(res.data.category)).catch(() => {});
   }, [slug]);
 
   const { products, pagination, isLoading } = useProducts({ categoryId: category?.id, limit: 20 });

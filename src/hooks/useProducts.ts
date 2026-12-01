@@ -14,7 +14,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Product, Pagination } from "@/types";
-import { apiGet, getApiError } from "@/lib/api";
+import { getApiError } from "@/lib/api";
+import { cachedApiGet, TTL } from "@/lib/cachedApi";
 import { useProductStore } from "@/store/productStore";
 
 interface ProductFilters {
@@ -92,8 +93,10 @@ export function useProduct(idOrSlug: string) {
     }
     console.log("[useProduct] 🔵 Fetching product:", idOrSlug);
     setIsLoading(true);
-    apiGet<{ success: boolean; data: { product: Product } }>(
+    cachedApiGet<{ success: boolean; data: { product: Product } }>(
       `/products/${idOrSlug}`,
+      TTL.catalog,
+      (fresh) => setProduct(fresh.data.product), // background refresh landed
     )
       .then((res) => {
         console.log("[useProduct] ✅ Product received:", res.data.product?.name, "id:", res.data.product?.id);
@@ -118,8 +121,10 @@ export function useFeaturedProducts(limit = 8) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    apiGet<{ success: boolean; data: { products: Product[] } }>(
+    cachedApiGet<{ success: boolean; data: { products: Product[] } }>(
       "/products/featured",
+      TTL.catalog,
+      (fresh) => setProducts(fresh.data.products.slice(0, limit)),
     )
       .then((res) => setProducts(res.data.products.slice(0, limit)))
       .catch(() => {})
@@ -135,8 +140,10 @@ export function useNewArrivals(limit = 8) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    apiGet<{ success: boolean; data: { products: Product[] } }>(
+    cachedApiGet<{ success: boolean; data: { products: Product[] } }>(
       "/products/new-arrivals",
+      TTL.catalog,
+      (fresh) => setProducts(fresh.data.products.slice(0, limit)),
     )
       .then((res) => setProducts(res.data.products.slice(0, limit)))
       .catch(() => {})

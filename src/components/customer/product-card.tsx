@@ -8,6 +8,7 @@ import { Star, Minus, Plus, ShoppingCart, Info, Scale } from "lucide-react";
 import { Product } from "@/types";
 import { cn, formatPrice, getProductImage, formatScaleQty } from "@/lib/utils";
 import { useCart } from "@/hooks/useCart";
+import { openProductRequest } from "@/store/productRequestStore";
 import { usePriceVisibility } from "@/hooks/usePriceVisibility";
 import { PriceLock } from "@/components/customer/price-lock";
 
@@ -122,10 +123,25 @@ export function ProductCard({ product, className }: ProductCardProps) {
       : 0;
 
   const handleAdd = async () => {
-    if (isOutOfStock) return;
+    if (isOutOfStock) {
+      // Sold out → let the shopper ask us to restock it.
+      openProductRequest({
+        productId: product.id,
+        productName: product.name,
+        image: product.images?.[0],
+        sku: product.sku,
+        variationId: hasVariations ? selectedVariation?.id : undefined,
+        variationLabel: hasVariations ? selectedVariation?.label : undefined,
+        unit: isScalable ? unit : undefined,
+        kind: "OUT_OF_STOCK",
+        available: 0,
+        wanted: 1,
+      });
+      return;
+    }
     if (hasVariations) {
       if (!selectedVariation || packCount <= 0) return;
-      await addToCart(product.id, packCount, {
+      const added = await addToCart(product.id, packCount, {
         price: selectedVariation.price,
         name: product.name,
         image: product.images?.[0] || "",
@@ -134,12 +150,13 @@ export function ProductCard({ product, className }: ProductCardProps) {
         variationId: selectedVariation.id,
         variationLabel: selectedVariation.label,
       });
+      if (!added) return;
       setAddedFeedback(true);
       setTimeout(() => setAddedFeedback(false), 1500);
       return;
     }
     if (presetOnly && quantity <= 0) return; // must tap a preset first
-    await addToCart(product.id, quantity, {
+    const added = await addToCart(product.id, quantity, {
       price:
         isScalable && product.pricePerUnit
           ? product.pricePerUnit
@@ -148,6 +165,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
       image: product.images?.[0] || "",
       sku: product.sku,
       stockQuantity: product.stockQuantity,
+      allowBackorder: product.allowBackorder,
       ...(isScalable && {
         isScalable: true,
         scaleUnit: unit,
@@ -156,6 +174,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
         maxOrderQty: product.maxOrderQty,
       }),
     });
+    if (!added) return;
     setAddedFeedback(true);
     setTimeout(() => setAddedFeedback(false), 1500);
   };
@@ -527,13 +546,15 @@ export function ProductCard({ product, className }: ProductCardProps) {
             </Link>
             <button
               onClick={handleAdd}
-              disabled={isOutOfStock || cartLoading || !hasSelection}
+              disabled={cartLoading || (!isOutOfStock && !hasSelection)}
               title={!hasSelection ? "Select a preset weight first" : undefined}
               className={cn(
                 "flex items-center justify-center gap-1 py-1.5 rounded text-[9px] sm:text-xs font-bold uppercase tracking-wide transition-all w-full",
                 addedFeedback
                   ? "bg-green-600 text-white"
-                  : isOutOfStock || !hasSelection
+                  : isOutOfStock
+                    ? "bg-brand-600 hover:bg-brand-700 text-white"
+                  : !hasSelection
                     ? "bg-gray-200 text-gray-400 cursor-not-allowed"
                     : "bg-amber-400 hover:bg-amber-500 text-gray-900",
               )}
@@ -542,7 +563,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
               {addedFeedback
                 ? "Added!"
                 : isOutOfStock
-                  ? "Sold Out"
+                  ? "Request"
                   : !hasSelection
                     ? "Select"
                     : "ADD"}
