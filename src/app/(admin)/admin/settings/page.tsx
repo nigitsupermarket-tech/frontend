@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Save, Loader2, Send, Plus, X, Bell } from "lucide-react";
+import { Save, Loader2, Send, Plus, X, Bell, ShieldCheck } from "lucide-react";
 import { apiGet, apiPut, apiPost, getApiError } from "@/lib/api";
 import { useToast } from "@/store/uiStore";
 import { PageLoader } from "@/components/shared/loading-spinner";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function AdminEmailSettingsPage() {
   const [settings, setSettings] = useState<any>({});
@@ -25,6 +26,11 @@ export default function AdminEmailSettingsPage() {
     "manual" | "auto"
   >("manual");
 
+  // One-time "approve from email" links — admin-only master switch.
+  const { isAdmin } = useAuth();
+  const [emailApprovalEnabled, setEmailApprovalEnabled] = useState(false);
+  const [savingApproval, setSavingApproval] = useState(false);
+
   const toast = useToast();
 
   useEffect(() => {
@@ -37,6 +43,7 @@ export default function AdminEmailSettingsPage() {
             ? s.adminNotificationEmails
             : [],
         );
+        setEmailApprovalEnabled(s.emailApprovalEnabled === true);
         setInvoiceEmailMode(s.invoiceEmailMode === "auto" ? "auto" : "manual");
         setOrderStatusEmailMode(
           s.orderStatusEmailMode === "auto" ? "auto" : "manual",
@@ -106,6 +113,25 @@ export default function AdminEmailSettingsPage() {
       toast(getApiError(err), "error");
     } finally {
       setSavingNotif(false);
+    }
+  };
+
+  // Saves immediately (it's a kill switch — turning it off must take effect
+  // at once and kills every outstanding link). Reverts the UI on failure.
+  const toggleEmailApproval = async (next: boolean) => {
+    setSavingApproval(true);
+    setEmailApprovalEnabled(next);
+    try {
+      await apiPut("/settings/notifications", { emailApprovalEnabled: next });
+      toast(
+        next ? "Approve-from-email turned on" : "Approve-from-email turned off",
+        "success",
+      );
+    } catch (err) {
+      setEmailApprovalEnabled(!next);
+      toast(getApiError(err), "error");
+    } finally {
+      setSavingApproval(false);
     }
   };
 
@@ -241,6 +267,51 @@ export default function AdminEmailSettingsPage() {
           Save Settings
         </button>
       </form>
+
+      {/* ── Approve from email (ADMIN only) ───────────────────────────────── */}
+      {isAdmin && (
+        <div className="bg-white rounded-2xl border border-gray-100 p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-brand-600" />
+            <h2 className="font-semibold text-gray-900">Approve from email</h2>
+          </div>
+          <p className="text-sm text-gray-500">
+            When on, stock-change, void-order and product-delete request emails
+            include a personal <span className="font-medium">Review &amp; decide</span>{" "}
+            button for each admin. It opens a page where the admin can approve
+            or decline <em>without logging in</em>. Each link works once, never
+            expires, and covers only that one request. Turning this off
+            immediately disables every link already sent.
+          </p>
+          <label className="flex items-center justify-between gap-4 cursor-pointer">
+            <span className="text-sm font-medium text-gray-800">
+              Allow approvals by email link
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={emailApprovalEnabled}
+              aria-label="Allow approvals by email link"
+              disabled={savingApproval}
+              onClick={() => toggleEmailApproval(!emailApprovalEnabled)}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${
+                emailApprovalEnabled ? "bg-brand-600" : "bg-gray-300"
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                  emailApprovalEnabled ? "translate-x-5" : "translate-x-0.5"
+                }`}
+              />
+            </button>
+          </label>
+          <p className="text-xs text-gray-400">
+            Links are only sent to addresses listed under Admin Notification
+            Emails that belong to an ADMIN account. Anyone holding a link can
+            decide that request, so avoid forwarding these emails.
+          </p>
+        </div>
+      )}
 
       {/* ── Order Email Automation (super admin only) ─────────────────────── */}
       <div className="bg-white rounded-2xl border border-gray-100 p-6 space-y-5">

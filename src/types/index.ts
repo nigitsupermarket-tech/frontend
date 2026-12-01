@@ -409,6 +409,8 @@ export interface Review {
 
 export interface SiteSettings {
   id?: string;
+  /** Master switch for one-time approve-from-email links (admin-only setting). */
+  emailApprovalEnabled?: boolean;
   siteName: string;
   siteDescription?: string;
   siteKeywords?: string;
