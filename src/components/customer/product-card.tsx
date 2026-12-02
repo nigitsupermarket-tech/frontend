@@ -491,9 +491,27 @@ export function ProductCard({ product, className }: ProductCardProps) {
               )}
               {!isScalable &&
                 product.trackInventory &&
+                !isOutOfStock &&
                 quantity >= product.stockQuantity && (
                   <p className="text-[8px] sm:text-[9px] text-red-500 font-medium leading-tight">
-                    Max stock reached ({product.stockQuantity} available)
+                    Max stock reached ({product.stockQuantity} available){" "}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openProductRequest({
+                          productId: product.id,
+                          productName: product.name,
+                          image: product.images?.[0],
+                          sku: product.sku,
+                          kind: "MORE_QUANTITY",
+                          available: product.stockQuantity,
+                          wanted: quantity + 1,
+                        })
+                      }
+                      className="underline font-semibold text-brand-600"
+                    >
+                      Need more? Request
+                    </button>
                   </p>
                 )}
             </div>
@@ -536,10 +554,10 @@ export function ProductCard({ product, className }: ProductCardProps) {
           </div>
 
           {/* CTA */}
-          <div className="flex flex-col sm:flex-row items-stretch gap-1 mt-auto">
+          <div className="flex flex-col items-stretch gap-1 mt-auto">
             <Link
               href={`/products/${product.slug}`}
-              className="flex items-center justify-center gap-1 px-1.5 py-1.5 border border-gray-300 rounded text-[9px] sm:text-[10px] font-medium text-gray-600 hover:bg-gray-50 transition-colors w-full sm:w-auto sm:shrink-0"
+              className="flex items-center justify-center gap-1 px-1.5 py-1.5 border border-gray-300 rounded text-[9px] sm:text-[10px] font-medium text-gray-600 hover:bg-gray-50 transition-colors w-full"
             >
               <Info className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
               Details
