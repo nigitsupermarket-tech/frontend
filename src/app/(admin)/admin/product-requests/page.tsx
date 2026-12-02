@@ -5,7 +5,7 @@
 // more than available). Visible to ADMIN, MANAGER, STAFF, SALES — not the
 // accountant. Contact is WhatsApp-first (phone is mandatory on every request).
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { MessageCircle, Phone, Mail, PackageSearch, CheckCircle2, XCircle, RotateCcw, Loader2 } from "lucide-react";
 import { apiGet, apiPatch, getApiError } from "@/lib/api";
@@ -52,7 +52,12 @@ function waLink(phone: string, text: string) {
 
 export default function ProductRequestsPage() {
   const router = useRouter();
-  const toast = useToast();
+  const toastRaw = useToast();
+  // useToast() returns a new function every render; keep it in a ref so it
+  // can't retrigger the load effect (that caused an endless loading loop).
+  const toastRef = useRef(toastRaw);
+  toastRef.current = toastRaw;
+  const toast = useCallback((m: string, v?: "success" | "error") => toastRef.current(m, v), []);
   const user = useAuthStore((s) => s.user);
   const allowed = !!user && ALLOWED.includes(user.role);
 
