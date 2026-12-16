@@ -9,6 +9,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2, Plus, X, Tag, Scale, RefreshCw, AlertTriangle } from "lucide-react";
 import { apiGet, apiPost, apiPut, getApiError } from "@/lib/api";
+import WarehouseSuggest, { WarehouseSuggestion } from "./warehouse-suggest";
 import { useToast } from "@/store/uiStore";
 import { useAuthStore } from "@/store/authStore";
 import { useDraftSync } from "@/hooks/useDraftSync";
@@ -196,6 +197,7 @@ const emptyForm = {
   categoryId: "",
   brandId: "",
   tags: "",
+  warehouseProductId: "", // set only when started from a warehouse suggestion
 
   // Inventory
   stockQuantity: 0,
@@ -504,6 +506,50 @@ export default function ProductForm({ productId, onSave }: Props) {
   const setField = (key: string, value: any) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
+  // Pre-fill a NEW product from a warehouse suggestion (details only; price and stock stay for the store to set).
+  const [suggestedFrom, setSuggestedFrom] = useState("");
+  const applySuggestion = (sg: WarehouseSuggestion) => {
+    const f = sg.prefill;
+    const text = (k: string) => (f[k] === undefined || f[k] === null ? undefined : String(f[k]));
+    setForm((prev) => ({
+      ...prev,
+      warehouseProductId: sg.id,
+      name: text("name") ?? prev.name,
+      slug: generateSlug(text("name") ?? prev.name),
+      description: text("description") ?? prev.description,
+      shortDescription: text("shortDescription") ?? prev.shortDescription,
+      categoryId: text("categoryId") ?? prev.categoryId,
+      brandId: text("brandId") ?? prev.brandId,
+      barcode: text("barcode") ?? prev.barcode,
+      tags: Array.isArray(f.tags) ? f.tags.join(", ") : prev.tags,
+      netWeight: text("netWeight") ?? prev.netWeight,
+      packageSize: text("packageSize") ?? prev.packageSize,
+      unitsPerCarton: text("unitsPerCarton") ?? prev.unitsPerCarton,
+      origin: text("origin") ?? prev.origin,
+      ingredients: text("ingredients") ?? prev.ingredients,
+      allergens: Array.isArray(f.allergens) ? f.allergens.join(", ") : prev.allergens,
+      storageInstructions: text("storageInstructions") ?? prev.storageInstructions,
+      shelfLifeDays: text("shelfLifeDays") ?? prev.shelfLifeDays,
+      servingSize: text("servingSize") ?? prev.servingSize,
+      servingsPerPack: text("servingsPerPack") ?? prev.servingsPerPack,
+      naifdaNumber: text("naifdaNumber") ?? prev.naifdaNumber,
+      weight: text("weight") ?? prev.weight,
+      length: text("length") ?? prev.length,
+      width: text("width") ?? prev.width,
+      height: text("height") ?? prev.height,
+      requiresRefrigeration: !!f.requiresRefrigeration || prev.requiresRefrigeration,
+      requiresFreezing: !!f.requiresFreezing || prev.requiresFreezing,
+      isOrganic: !!f.isOrganic || prev.isOrganic,
+      isHalal: !!f.isHalal || prev.isHalal,
+      isKosher: !!f.isKosher || prev.isKosher,
+      isVegan: !!f.isVegan || prev.isVegan,
+      isGlutenFree: !!f.isGlutenFree || prev.isGlutenFree,
+      media: prev.media.length ? prev.media : (Array.isArray(f.images) ? f.images.map((url: string) => ({ url, type: "image" as const })) : prev.media),
+    }));
+    setSuggestedFrom(sg.name);
+  };
+  const clearSuggestion = () => { setField("warehouseProductId", ""); setSuggestedFrom(""); };
+
   const setNutri = (key: string, value: string) =>
     setForm((prev) => ({
       ...prev,
@@ -763,6 +809,7 @@ export default function ProductForm({ productId, onSave }: Props) {
         return {
           name: form.name,
           slug: form.slug || generateSlug(form.name),
+          ...(!productId && form.warehouseProductId ? { warehouseProductId: form.warehouseProductId } : {}),
           description: form.description,
           shortDescription: form.shortDescription,
           price: parseFloat(form.price),
@@ -1063,6 +1110,7 @@ export default function ProductForm({ productId, onSave }: Props) {
           through POS until the request is approved or rejected.
         </div>
       )}
+      {!productId && <WarehouseSuggest onPick={applySuggestion} picked={form.warehouseProductId ? suggestedFrom || "a warehouse product" : undefined} onClear={clearSuggestion} />}
       {/* Back link */}
       <div className="flex items-center justify-between mb-5">
         <Link

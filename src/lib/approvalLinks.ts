@@ -4,7 +4,7 @@
 // purpose, so it is unit-testable with plain `tsx` (see
 // frontend/tests/approvalLinks.test.ts).
 
-export type ApprovalType = "STOCK" | "VOID" | "PRODUCT_DELETE";
+export type ApprovalType = "STOCK" | "VOID" | "PRODUCT_DELETE" | "WAREHOUSE";
 export type ApprovalDecision = "APPROVE" | "REJECT";
 
 export interface LinkDetails {
@@ -31,6 +31,8 @@ export interface RequestDescription {
   /** Irreversible action → page asks for an extra "are you sure" step. */
   destructive: boolean;
   warning?: string;
+  /** Line items (products, batches, variances) shown as a small table under the facts. */
+  lines?: Record<string, unknown>[];
 }
 
 const naira = (n: unknown) => `₦${Number(n ?? 0).toLocaleString("en-NG")}`;
@@ -55,6 +57,34 @@ const RELATED_LABELS: Array<[string, string]> = [
   ["stockApprovals", "Stock approvals"],
   ["variations", "Variations"],
 ];
+
+const WAREHOUSE_ACTIONS: Record<string, string> = {
+  PO_SUBMIT: "purchase order",
+  PO_RECEIVE: "goods receipt",
+  TRANSFER: "stock transfer",
+  ADJUSTMENT: "stock adjustment",
+  STORE_INVOICE: "store invoice",
+  RELOCATE: "shelf move",
+  PRODUCT_SAVE: "product change",
+  PRICE_SYNC: "price sync to the store",
+  IMPORT: "import",
+  DELETE_RECORD: "record deletion",
+  PO_CANCEL: "purchase order cancellation",
+  STOCKTAKE_ADJUST: "stocktake adjustment",
+  REVERSAL: "movement reversal",
+};
+
+/** What approving really does, per action (the default is the stock-changing warning). */
+const WAREHOUSE_WARNINGS: Record<string, string> = {
+  PRICE_SYNC: "Approving changes the selling prices on the store for every product listed.",
+  IMPORT: "Approving applies this import: opening stock and/or product records are created straight away.",
+  PRODUCT_SAVE: "Approving creates or changes this product record. Prices and store stock are not touched.",
+  DELETE_RECORD: "Approving deletes this set-up record. A copy is kept and it can be restored from Deleted Records.",
+  RELOCATE: "Approving moves the stock to another shelf/line. Warehouse totals do not change.",
+  PO_CANCEL: "Approving closes the purchase order. Anything already received stays in stock; the rest can no longer be received.",
+  STOCKTAKE_ADJUST: "Approving changes warehouse stock to the counted quantities. Each change is recorded as a stocktake movement.",
+  REVERSAL: "Approving records a reversing movement that undoes the original. The original stays on the record.",
+};
 
 export function describeRequest(d: LinkDetails): RequestDescription {
   const { request: r } = d;
@@ -97,6 +127,24 @@ export function describeRequest(d: LinkDetails): RequestDescription {
     };
   }
 
+  if (d.type === "WAREHOUSE") {
+    const kind = WAREHOUSE_ACTIONS[String(s.action)] ?? "request";
+    return {
+      heading: `Warehouse request: ${kind}`,
+      intro: "A warehouse team member needs your approval before this takes effect.",
+      destructive: false,
+      warning: WAREHOUSE_WARNINGS[String(s.action)] ?? "Approving applies the change to warehouse and store stock straight away.",
+      rows: common([
+        { label: "Request", value: String(s.description ?? "—") },
+        ...(((s.details as any)?.facts ?? []) as [string, string][]).map(([label, value]) => ({ label, value: String(value) })),
+        ...(s.evidenceCount ? [{ label: "Evidence attached", value: `${s.evidenceCount} file(s) — open the Warehouse app to view` }] : []),
+        ...(s.verifiedByName ? [{ label: "Checked by", value: `${s.verifiedByName}${s.verifyNote ? ` — ${s.verifyNote}` : ""}` }] : []),
+        ...(s.failureReason ? [{ label: "Last attempt failed", value: String(s.failureReason) }] : []),
+      ]),
+      lines: ((s.details as any)?.lines ?? undefined) as Record<string, unknown>[] | undefined,
+    };
+  }
+
   const rel = (s.relatedRecords ?? {}) as Record<string, unknown>;
   const relatedRows = RELATED_LABELS.filter(([k]) => Number(rel[k]) > 0).map(
     ([k, label]) => ({ label, value: String(rel[k]) }),
@@ -135,7 +183,9 @@ export function outcomeCopy(
       ? "The stock change has been applied."
       : type === "VOID"
         ? "The order has been voided and its stock restored."
-        : "The product has been permanently deleted.";
+        : type === "WAREHOUSE"
+          ? "The warehouse request has been approved and applied."
+          : "The product has been permanently deleted.";
   return { title: "Request approved", body };
 }
 

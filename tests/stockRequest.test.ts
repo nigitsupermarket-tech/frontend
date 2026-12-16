@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { evaluateAddStock, isStockErrorMessage } from "../src/lib/stockRequest";
+import { evaluateAddStock, isStockErrorMessage, requestFromStockError } from "../src/lib/stockRequest";
 
 // within stock → ok
 assert.deepEqual(evaluateAddStock({ stockQuantity: 10, allowBackorder: false, inCartQty: 2, requestedQty: 3 }).ok, true);
@@ -33,4 +33,13 @@ for (const m of [
 ]) assert.equal(isStockErrorMessage(m), true, m);
 for (const m of ["Network Error", "Minimum quantity is 1", "This product is currently unavailable", "", undefined as any])
   assert.equal(isStockErrorMessage(m), false, String(m));
+// A quantity change (cart drawer, cart page, checkout) that the server refuses for stock becomes a request offer
+assert.deepEqual(requestFromStockError("Only 5 of Rice available", { wanted: 8 }), { kind: "MORE_QUANTITY", available: 5, wanted: 8 }, "available is read from the message");
+assert.deepEqual(requestFromStockError("Only 2.5 kg of Beans available", { wanted: 4 }), { kind: "MORE_QUANTITY", available: 2.5, wanted: 4 });
+assert.deepEqual(requestFromStockError("Only 4 item(s) available", { wanted: 6, stockQuantity: 4 }), { kind: "MORE_QUANTITY", available: 4, wanted: 6 });
+assert.deepEqual(requestFromStockError("Rice is out of stock", { wanted: 2 }), { kind: "OUT_OF_STOCK", available: 0, wanted: 2 });
+assert.deepEqual(requestFromStockError("Only 0 of Rice available", { wanted: 1 }), { kind: "OUT_OF_STOCK", available: 0, wanted: 1 }, "zero left is out of stock");
+assert.deepEqual(requestFromStockError("You already have all available stock of Rice in your cart", { wanted: 3, stockQuantity: 2 }), { kind: "MORE_QUANTITY", available: 2, wanted: 3 }, "falls back to the known stock");
+assert.equal(requestFromStockError("Network Error", { wanted: 2 }), null, "a connection problem is not a stock problem");
+assert.equal(requestFromStockError(undefined, { wanted: 2 }), null);
 console.log("stockRequest: all tests passed");

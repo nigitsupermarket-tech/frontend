@@ -2,6 +2,7 @@
 // frontend/src/app/(guest)/checkout/checkout-content.tsx
 // Changes: COD removed, cart quantity adjuster on every step, bank transfer notify on submit
 
+import { useCart } from "@/hooks/useCart";
 import { useState, useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -153,17 +154,15 @@ function CartSummaryAdjuster() {
   const store = useCartStore();
   const { isAuthenticated } = useAuthStore();
   const toast = useToast();
+  const { updateQuantity } = useCart();
   const items = store.items;
   if (items.length === 0) return null;
 
   const handleUpdate = async (item: any, qty: number) => {
     const minQty = itemMinQty(item);
     if (qty < minQty) return;
-    try {
-      await store.updateItem(isAuthenticated ? item.id : item.productId, qty);
-    } catch {
-      toast("Failed to update quantity", "error");
-    }
+    // useCart().updateQuantity shows the "request more stock" form when the quantity is more than we have.
+    await updateQuantity(isAuthenticated ? item.id : item.productId, qty);
   };
 
   const handleRemove = async (item: any) => {

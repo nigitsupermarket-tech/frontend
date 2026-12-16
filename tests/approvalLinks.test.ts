@@ -68,3 +68,29 @@ assert.equal(isLinkInvalidError(new Error("network")), false);
 assert.equal(isLinkInvalidError(null), false);
 
 console.log("approvalLinks (ui logic): all tests passed");
+
+// ── WAREHOUSE requests (PO / receipt / transfer / adjustment / store invoice) ──
+{
+  const base = { type: "WAREHOUSE" as const, request: { status: "PENDING", requestedBy: "Precious", requestedByRole: "WAREHOUSE", requestedAt: "2026-12-02T09:00:00Z", reason: null, summary: { action: "STORE_INVOICE", description: "Dispatch invoice WINV-1: 2 line(s), ₦75,000 from Central to Supermarket" } } };
+  const d = describeRequest(base as any);
+  assert.equal(d.heading, "Warehouse request: store invoice");
+  assert.ok(d.rows.some((r) => r.label === "Request" && r.value.includes("WINV-1")));
+  assert.ok(d.rows.some((r) => r.label === "Requested by" && r.value === "Precious (WAREHOUSE)"));
+  assert.equal(d.destructive, false);
+  assert.match(d.warning ?? "", /stock/i);
+  assert.equal(describeRequest({ ...base, request: { ...base.request, summary: { action: "PO_SUBMIT", description: "Approve PO-1" } } } as any).heading, "Warehouse request: purchase order");
+  assert.equal(describeRequest({ ...base, request: { ...base.request, summary: { action: "PO_RECEIVE", description: "x" } } } as any).heading, "Warehouse request: goods receipt");
+  assert.match(outcomeCopy("WAREHOUSE", "APPROVE").body, /applied/i);
+  assert.match(outcomeCopy("WAREHOUSE", "REJECT").body, /declined|nothing was changed/i);
+  // newer warehouse actions read plainly, and each warns about what approving really does
+  const act = (action: string) => describeRequest({ ...base, request: { ...base.request, summary: { action, description: "x" } } } as any);
+  assert.equal(act("PRICE_SYNC").heading, "Warehouse request: price sync to the store");
+  assert.match(act("PRICE_SYNC").warning ?? "", /selling prices/i);
+  assert.equal(act("IMPORT").heading, "Warehouse request: import");
+  assert.match(act("IMPORT").warning ?? "", /import/i);
+  assert.equal(act("PRODUCT_SAVE").heading, "Warehouse request: product change");
+  assert.equal(act("RELOCATE").heading, "Warehouse request: shelf move");
+  assert.match(act("RELOCATE").warning ?? "", /shelf|total/i);
+  assert.match(act("STORE_INVOICE").warning ?? "", /stock/i, "existing warning is unchanged");
+  console.log("approvalLinks WAREHOUSE: ok");
+}

@@ -6,7 +6,7 @@ import { useToast } from "@/store/uiStore";
 import { getApiError } from "@/lib/api";
 import { useAuthStore } from "@/store/authStore";
 import { openProductRequest } from "@/store/productRequestStore";
-import { evaluateAddStock, isStockErrorMessage } from "@/lib/stockRequest";
+import { evaluateAddStock, isStockErrorMessage, requestFromStockError } from "@/lib/stockRequest";
 
 interface ProductMeta {
   price: number; // pricePerUnit for scalable, product.price for fixed, variation.price for a variation
@@ -143,15 +143,61 @@ export function useCart() {
   const updateQuantity = async (itemId: string, quantity: number) => {
     // Allow float quantities for scalable products — only skip true removal (< minQty handled upstream)
     if (quantity <= 0) return;
+    // Raising a plain (non-variation) line above the stock we already know: offer the request form straight
+    // away. Guest carts never ask the server, so this is also the only place they find out.
+    const known: any = [...store.items, ...store.guestItems].find(
+      (i: any) => i.id === itemId || i.productId === itemId,
+    );
+    if (known && !known.variationId && quantity > (known.quantity ?? 0)) {
+      const prod = known.product ?? known;
+      const check = evaluateAddStock({
+        stockQuantity: prod.stockQuantity,
+        allowBackorder: prod.allowBackorder,
+        inCartQty: 0,
+        requestedQty: quantity,
+      });
+      if (!check.ok) {
+        openProductRequest({
+          productId: known.productId,
+          productName: prod.name || "this product",
+          image: prod.images?.[0] ?? prod.image,
+          sku: prod.sku,
+          unit: (known.isScalable ?? prod.isScalable) ? (known.scaleUnit ?? prod.scaleUnit) : undefined,
+          kind: check.kind,
+          available: check.kind === "OUT_OF_STOCK" ? 0 : prod.stockQuantity,
+          wanted: quantity,
+        });
+        return;
+      }
+    }
     try {
       await store.updateItem(itemId, quantity);
     } catch (error) {
       const msg = getApiError(error);
       if (msg.includes("not found") || msg.includes("404")) {
         await store.fetchCart().catch(() => {});
-      } else {
-        toast(friendlyCartError(error), "error");
+        return;
       }
+      // Raising a quantity past what is in stock: offer the "request more" form instead of a dead-end error.
+      const line: any = [...store.items, ...store.guestItems].find(
+        (i: any) => i.id === itemId || i.productId === itemId || (i.variationId && `${i.productId}::${i.variationId}` === itemId),
+      );
+      const product = line?.product ?? line;
+      const offer = requestFromStockError(msg, { wanted: quantity, stockQuantity: product?.stockQuantity });
+      if (offer && line) {
+        openProductRequest({
+          productId: line.productId,
+          productName: product?.name || "this product",
+          image: product?.images?.[0] ?? product?.image,
+          sku: product?.sku,
+          variationId: line.variationId,
+          variationLabel: line.variationLabel,
+          unit: (line.isScalable ?? product?.isScalable) ? (line.scaleUnit ?? product?.scaleUnit) : undefined,
+          ...offer,
+        });
+        return;
+      }
+      toast(friendlyCartError(error), "error");
     }
   };
 

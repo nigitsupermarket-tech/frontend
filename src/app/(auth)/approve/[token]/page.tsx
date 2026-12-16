@@ -166,6 +166,22 @@ export default function ApproveByLinkPage() {
         ))}
       </dl>
 
+      {d.lines && d.lines.length > 0 && (
+        <div className="mt-4 overflow-x-auto rounded-xl border border-gray-100">
+          <table className="w-full text-xs">
+            <thead className="bg-gray-50 text-gray-500">
+              <tr>{Object.keys(d.lines[0]).map((h) => <th key={h} className="px-3 py-2 text-left font-medium capitalize">{h}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {d.lines.slice(0, 40).map((l, i) => (
+                <tr key={i}>{Object.values(l).map((v, j) => <td key={j} className="px-3 py-2 text-gray-800">{v == null ? "—" : String(v)}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+          {d.lines.length > 40 && <p className="px-3 py-2 text-xs text-gray-500">…and {d.lines.length - 40} more lines.</p>}
+        </div>
+      )}
+
       {d.warning && (
         <div className={`mt-4 flex gap-2 rounded-xl px-4 py-3 text-sm ${d.destructive ? "bg-red-50 text-red-700 border border-red-100" : "bg-amber-50 text-amber-800 border border-amber-100"}`}>
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />

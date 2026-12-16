@@ -45,3 +45,19 @@ export function isStockErrorMessage(msg?: string): boolean {
     /can be added$/.test(m)
   );
 }
+
+/**
+ * When the server refuses a quantity CHANGE for stock reasons (cart drawer, cart page, checkout),
+ * turn its message into what the request modal needs. Returns null for anything that isn't a stock refusal.
+ */
+export function requestFromStockError(
+  msg: string | undefined,
+  ctx: { wanted: number; stockQuantity?: number },
+): { kind: RequestKind; available: number; wanted: number } | null {
+  if (!isStockErrorMessage(msg)) return null;
+  const m = String(msg).toLowerCase();
+  const said = /^only ([\d.]+)\b/.exec(m);
+  const available = said ? Number(said[1]) : typeof ctx.stockQuantity === "number" ? Math.max(0, ctx.stockQuantity) : 0;
+  const out = m.includes("out of stock") || available <= 0;
+  return { kind: out ? "OUT_OF_STOCK" : "MORE_QUANTITY", available: out ? 0 : available, wanted: ctx.wanted };
+}

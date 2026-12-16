@@ -7,7 +7,9 @@ export interface User {
   name: string;
   email: string;
   phone?: string;
-  role: "CUSTOMER" | "STAFF" | "ADMIN" | "SALES" | "MANAGER" | "ACCOUNTANT";
+  role: "CUSTOMER" | "STAFF" | "ADMIN" | "SALES" | "MANAGER" | "ACCOUNTANT" | "WAREHOUSE";
+  /** Apps a non-admin may sign in to (WAREHOUSE | SUPERMARKET | RESTAURANT). Admin/Accountant always get all. */
+  appAccess?: string[];
   image?: string;
   emailVerified: boolean;
   customerSegment?: string;

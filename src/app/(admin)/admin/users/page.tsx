@@ -32,6 +32,7 @@ const roleColors: Record<string, string> = {
   STAFF: "bg-purple-100 text-purple-700",
   SALES: "bg-blue-100 text-blue-700",
   ACCOUNTANT: "bg-teal-100 text-teal-700",
+  WAREHOUSE: "bg-amber-100 text-amber-700",
   CUSTOMER: "bg-gray-100 text-gray-600",
 };
 
@@ -43,6 +44,7 @@ const ROLE_RANK: Record<string, number> = {
   STAFF: 2,
   ACCOUNTANT: 3,
   SALES: 3,
+  WAREHOUSE: 3,
   CUSTOMER: 4,
 };
 const ALL_ROLES = Object.keys(ROLE_RANK);
@@ -90,6 +92,7 @@ export default function AdminUsersPage() {
     phone: "",
     role: defaultNewRole,
     password: "",
+    appAccess: [] as string[],
   });
   const [saving, setSaving] = useState(false);
   const toast = useToast();
@@ -236,6 +239,7 @@ export default function AdminUsersPage() {
       phone: "",
       role: defaultNewRole,
       password: "",
+      appAccess: [],
     });
     setShowForm(true);
   };
@@ -252,6 +256,7 @@ export default function AdminUsersPage() {
       phone: u.phone || "",
       role: u.role,
       password: "",
+      appAccess: u.appAccess ?? [],
     });
     setShowForm(true);
   };
@@ -272,6 +277,7 @@ export default function AdminUsersPage() {
           name: form.name,
           phone: form.phone || undefined,
           role: form.role,
+          ...(isAdmin ? { appAccess: form.appAccess } : {}),
         });
         toast(
           form.role !== editItem.role
@@ -308,6 +314,7 @@ export default function AdminUsersPage() {
           phone: form.phone || undefined,
           role: form.role,
           password: form.password,
+          ...(isAdmin ? { appAccess: form.appAccess } : {}),
         });
         toast("User created", "success");
         fetchUsers();
@@ -438,6 +445,46 @@ export default function AdminUsersPage() {
                 </p>
               )}
             </div>
+            {isAdmin && form.role !== "CUSTOMER" && (
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-gray-600 mb-1">
+                  Apps this person can sign in to
+                </label>
+                {["ADMIN", "ACCOUNTANT"].includes(form.role) ? (
+                  <p className="text-[11px] text-gray-500">
+                    {form.role === "ADMIN" ? "Admins" : "Accountants"} can use every app.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-4">
+                    {[
+                      ["SUPERMARKET", "Supermarket / POS"],
+                      ["WAREHOUSE", "Warehouse"],
+                      ["RESTAURANT", "Restaurant (coming soon)"],
+                    ].map(([value, label]) => (
+                      <label key={value} className="flex items-center gap-2 text-sm text-gray-700">
+                        <input
+                          type="checkbox"
+                          checked={form.appAccess.includes(value)}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              appAccess: e.target.checked
+                                ? [...form.appAccess, value]
+                                : form.appAccess.filter((a) => a !== value),
+                            })
+                          }
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Leave all unticked for existing staff and they keep the supermarket app only.
+                  Warehouse staff must have Warehouse ticked.
+                </p>
+              </div>
+            )}
             {!editItem && (
               <div className="sm:col-span-2">
                 <label className="block text-xs font-medium text-gray-600 mb-1">
