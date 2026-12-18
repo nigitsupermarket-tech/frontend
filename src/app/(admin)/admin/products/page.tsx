@@ -53,6 +53,7 @@ interface Filters {
   brandId: string;
   status: string;
   stockStatus: string;
+  scaleLinked: string; // "" = all, "true" = on the scale machine, "false" = not
   sort: string;
 }
 
@@ -83,6 +84,7 @@ export default function AdminProductsPage() {
     brandId: "",
     status: "",
     stockStatus: "",
+    scaleLinked: "",
     sort: "newest",
   });
 
@@ -167,6 +169,7 @@ export default function AdminProductsPage() {
         if (f.categoryId) params.categoryId = f.categoryId;
         if (f.brandId) params.brandId = f.brandId;
         if (f.stockStatus) params.stockStatus = f.stockStatus;
+        if (f.scaleLinked) params.scaleLinked = f.scaleLinked;
         const res = await apiGet<any>("/products", params);
         setProducts(res.data.products);
         setPagination(res.data.pagination);
@@ -197,6 +200,7 @@ export default function AdminProductsPage() {
       brandId: "",
       status: "",
       stockStatus: "",
+      scaleLinked: "",
       sort: "newest",
     };
     setFilters(reset);
@@ -209,7 +213,8 @@ export default function AdminProductsPage() {
     filters.categoryId ||
     filters.brandId ||
     filters.status ||
-    filters.stockStatus;
+    filters.stockStatus ||
+    filters.scaleLinked;
 
   // Opens the warning dialog for a given product (does not delete yet) —
   // also pulls the related-records summary so the dialog can show exactly
@@ -386,6 +391,17 @@ export default function AdminProductsPage() {
             <option value="IN_STOCK">In Stock</option>
             <option value="LOW_STOCK">Low Stock</option>
             <option value="OUT_OF_STOCK">Out of Stock</option>
+          </select>
+
+          {/* Scale machine */}
+          <select
+            value={filters.scaleLinked}
+            onChange={(e) => applyFilter("scaleLinked", e.target.value)}
+            className={sel}
+          >
+            <option value="">All Products</option>
+            <option value="true">On Scale Machine</option>
+            <option value="false">Not on Scale</option>
           </select>
 
           {/* Sort */}
