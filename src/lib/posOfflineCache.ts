@@ -60,6 +60,9 @@ export interface CachedProduct {
   scaleUnit?: string | null;
   scaleStep?: number | null;
   scaleWareCode?: string | null;
+  pricePerUnit?: number | null;
+  minOrderQty?: number | null;
+  maxOrderQty?: number | null;
   images: string[];
   updatedAt: string;
   variations: CachedVariation[];
@@ -88,6 +91,8 @@ import { normalizeBarcode } from "./barcode";
 
 const STORE_BARCODES = "barcodeIndex"; // code -> { productId, variationId | null }
 const STORE_META = "meta";
+// Bump when the catalog payload gains fields, to force one full re-sync.
+const CATALOG_SCHEMA = "2";
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -305,7 +310,12 @@ export async function syncCatalog(opts?: { force?: boolean }): Promise<SyncResul
   syncInFlight = (async () => {
     try {
       await ensureMemoryLoaded();
-      const lastSyncedAt = opts?.force ? null : await getMeta("lastSyncedAt");
+      // Cached rows written before the catalog carried pricePerUnit /
+      // min / max order qty lack them, and a delta sync only refreshes
+      // products edited since — so a schema bump forces one full re-fetch.
+      const schemaOk = (await getMeta("catalogSchema")) === CATALOG_SCHEMA;
+      const lastSyncedAt =
+        opts?.force || !schemaOk ? null : await getMeta("lastSyncedAt");
       const url = lastSyncedAt
         ? `/pos/catalog?updatedSince=${encodeURIComponent(lastSyncedAt)}`
         : `/pos/catalog`;
@@ -315,6 +325,7 @@ export async function syncCatalog(opts?: { force?: boolean }): Promise<SyncResul
 
       await upsertProducts(products);
       await setMeta("lastSyncedAt", serverTime);
+      await setMeta("catalogSchema", CATALOG_SCHEMA);
 
       return { ok: true, count, mode };
     } catch (err: any) {

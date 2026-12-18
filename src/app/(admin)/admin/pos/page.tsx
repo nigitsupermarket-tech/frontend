@@ -1367,6 +1367,9 @@ function POSPageInner() {
     scaleUnit: p.scaleUnit ?? undefined,
     scaleStep: p.scaleStep ?? undefined,
     scaleWareCode: p.scaleWareCode ?? undefined,
+    pricePerUnit: p.pricePerUnit ?? undefined,
+    minOrderQty: p.minOrderQty ?? undefined,
+    maxOrderQty: p.maxOrderQty ?? undefined,
     variations: (p.variations || []).map((v: any) => ({
       ...v,
       compareAtPrice: v.compareAtPrice ?? undefined,
