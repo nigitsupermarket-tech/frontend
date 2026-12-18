@@ -387,6 +387,7 @@ export default function ProductForm({ productId, onSave }: Props) {
 
           const nutri = p.nutritionalInfo || {};
           setForm({
+            warehouseProductId: "", // edit mode: only set when creating from a warehouse suggestion
             name: p.name || "",
             slug: p.slug || "",
             description: p.description || "",
