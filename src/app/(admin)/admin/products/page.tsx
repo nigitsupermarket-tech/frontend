@@ -125,11 +125,37 @@ export default function AdminProductsPage() {
     Set<string>
   >(new Set());
 
+  // What is waiting, per product, with the amounts: so a manager can see what was
+  // already sent for approval and not send it again.
+  type PendingStock = {
+    productId: string;
+    variationLabel: string | null;
+    currentQty: number;
+    requestedQty: number;
+    delta: number;
+    requestedByName: string | null;
+    createdAt: string;
+  };
+  const [pendingStockByProduct, setPendingStockByProduct] = useState<
+    Record<string, PendingStock[]>
+  >({});
+
   const fetchPendingStockProductIds = useCallback(() => {
     apiGet<any>("/stock-approvals/pending-product-ids")
-      .then((r) => setPendingStockProductIds(new Set(r.data?.productIds || [])))
+      .then((r) => {
+        setPendingStockProductIds(new Set(r.data?.productIds || []));
+        const by: Record<string, PendingStock[]> = {};
+        for (const q of (r.data?.requests || []) as PendingStock[]) {
+          (by[q.productId] ||= []).push(q);
+        }
+        setPendingStockByProduct(by);
+      })
       .catch(() => {});
   }, []);
+
+  const fmtQty = (n: number) =>
+    Number.isInteger(n) ? String(n) : String(Math.round(n * 1000) / 1000);
+  const fmtDelta = (n: number) => (n > 0 ? `+${fmtQty(n)}` : fmtQty(n));
 
   useEffect(() => {
     apiGet<any>("/categories?limit=200")
@@ -528,11 +554,32 @@ export default function AdminProductsPage() {
                           {(pendingStockProductIds.has(product.id) ||
                             product.pendingDeleteRequest) && (
                             <div className="flex flex-wrap gap-1 mt-1">
-                              {pendingStockProductIds.has(product.id) && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-700">
-                                  Stock update pending approval
-                                </span>
-                              )}
+                              {pendingStockProductIds.has(product.id) &&
+                                ((pendingStockByProduct[product.id] || []).length ? (
+                                  (pendingStockByProduct[product.id] || []).map(
+                                    (q, i) => (
+                                      <span
+                                        key={i}
+                                        title={`Requested ${new Date(q.createdAt).toLocaleString()}`}
+                                        className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-700"
+                                      >
+                                        Stock update pending approval:{" "}
+                                        {fmtQty(q.currentQty)} → {fmtQty(q.requestedQty)}{" "}
+                                        ({fmtDelta(q.delta)})
+                                        {q.variationLabel
+                                          ? ` · ${q.variationLabel}`
+                                          : ""}
+                                        {q.requestedByName
+                                          ? ` · by ${q.requestedByName}`
+                                          : ""}
+                                      </span>
+                                    ),
+                                  )
+                                ) : (
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-700">
+                                    Stock update pending approval
+                                  </span>
+                                ))}
                               {product.pendingDeleteRequest && (
                                 <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-100 text-red-700">
                                   Deletion pending approval
@@ -831,6 +878,21 @@ export default function AdminProductsPage() {
               ⚠️ This request will be sent to admin for approval before the
               stock is updated.
             </div>
+            {(pendingStockByProduct[quickStock.product.id] || []).length > 0 && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 space-y-1">
+                <p className="font-semibold">
+                  A stock update for this product is already waiting for approval
+                </p>
+                {(pendingStockByProduct[quickStock.product.id] || []).map((q, i) => (
+                  <p key={i}>
+                    {fmtQty(q.currentQty)} → {fmtQty(q.requestedQty)} ({fmtDelta(q.delta)})
+                    {q.variationLabel ? ` · ${q.variationLabel}` : ""}
+                    {q.requestedByName ? ` · by ${q.requestedByName}` : ""}
+                  </p>
+                ))}
+                <p>Check it before sending another, so it is not counted twice.</p>
+              </div>
+            )}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
                 New Stock Quantity
